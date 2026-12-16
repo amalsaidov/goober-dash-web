@@ -46,12 +46,31 @@
     var errBox = document.getElementById("err");
     var isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
-    function showErr(msg){
+    var logLines = [];
+    function render(){
+      if(!logLines.length) return;
       errBox.style.display = "block";
-      errBox.textContent = "⚠ " + msg;
       hint.style.display = "none";
+      errBox.textContent = logLines.slice(-40).join("\n");
     }
-    window.addEventListener("error", function(e){ showErr((e.message||"error") + (e.filename?("\n"+e.filename+":"+e.lineno):"")); });
+    function addLine(tag, args){
+      try{
+        var s = Array.prototype.map.call(args, function(a){
+          if(a instanceof Error) return a.message + "\n" + (a.stack||"");
+          if(typeof a === "object") try{return JSON.stringify(a);}catch(e){return String(a);}
+          return String(a);
+        }).join(" ");
+        logLines.push(tag + s);
+        render();
+      }catch(e){}
+    }
+    function showErr(msg){ logLines.push("⚠ " + msg); render(); }
+
+    // Capture Unity/browser console so errors are visible on the phone screen
+    var _err = console.error.bind(console), _warn = console.warn.bind(console);
+    console.error = function(){ addLine("❌ ", arguments); _err.apply(null, arguments); };
+    console.warn  = function(){ addLine("⚠ ",  arguments); _warn.apply(null, arguments); };
+    window.addEventListener("error", function(e){ showErr((e.message||"error") + (e.filename?("\n@"+e.filename+":"+e.lineno):"")); });
     window.addEventListener("unhandledrejection", function(e){ showErr("promise: " + (e.reason && (e.reason.message||e.reason))); });
 
     var config = {
