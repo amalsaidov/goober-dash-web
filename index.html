@@ -19,11 +19,26 @@
     #bar{width:min(70vw,320px);height:12px;border-radius:8px;background:#1B2742;overflow:hidden}
     #bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#22D3EE,#3B82F6);transition:width .2s}
     #pct{font-size:15px;color:#9FB0CC}
-    #err{display:none;max-width:90vw;white-space:pre-wrap;word-break:break-word;font-size:13px;
-      color:#fff;background:#7f1d1d;border:1px solid #ef4444;border-radius:12px;padding:14px;text-align:left}
     #hint{font-size:13px;color:#5A6B85;max-width:80vw}
     #startbtn{display:none;margin-top:4px;padding:14px 28px;font-size:17px;font-weight:700;color:#06121f;
       background:#FFC70D;border:none;border-radius:14px}
+
+    /* Debug button + panel */
+    #dbgbtn{position:fixed;right:10px;bottom:10px;z-index:30;width:46px;height:46px;border-radius:50%;
+      border:none;background:#1B2742;color:#EAF0FF;font-size:20px;box-shadow:0 2px 10px rgba(0,0,0,.5)}
+    #dbgbtn.alert{background:#ef4444;animation:pulse 1s infinite}
+    @keyframes pulse{50%{opacity:.5}}
+    #dbg{position:fixed;inset:0;z-index:40;display:none;flex-direction:column;background:rgba(5,7,14,.97)}
+    #dbg.open{display:flex}
+    #dbg header{display:flex;gap:8px;align-items:center;padding:10px;border-bottom:1px solid #24324e;flex-wrap:wrap}
+    #dbg header b{font-size:15px;color:#FFC70D;margin-right:auto}
+    #dbg button{padding:9px 14px;font-size:14px;font-weight:700;border:none;border-radius:10px;background:#1B2742;color:#EAF0FF}
+    #dbg button.primary{background:#22C55E;color:#06121f}
+    #dbglog{flex:1;overflow:auto;padding:10px;margin:0;font-family:ui-monospace,Menlo,Consolas,monospace;
+      font-size:12px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+    .l-error{color:#ff8a8a}.l-warn{color:#ffd27a}.l-log{color:#9FB0CC}.l-info{color:#8ad7ff}
+    #copied{position:fixed;left:50%;top:20px;transform:translateX(-50%);z-index:50;background:#22C55E;color:#06121f;
+      padding:8px 16px;border-radius:10px;font-weight:700;display:none}
   </style>
 </head>
 <body>
@@ -34,89 +49,85 @@
     <div id="pct">Loading… 0%</div>
     <div id="hint">Первая загрузка ~61 МБ — подожди пару секунд на Wi-Fi.</div>
     <button id="startbtn">▶ Играть</button>
-    <div id="err"></div>
   </div>
+
+  <button id="dbgbtn" title="Diagnostics">🐞</button>
+  <div id="dbg">
+    <header>
+      <b>Diagnostics / Логи</b>
+      <button class="primary" id="copybtn">📋 Копировать всё</button>
+      <button id="clearbtn">Очистить</button>
+      <button id="closebtn">✕</button>
+    </header>
+    <pre id="dbglog"></pre>
+  </div>
+  <div id="copied">Скопировано ✓</div>
+
   <script>
-    var canvas = document.getElementById("unity-canvas");
-    var overlay = document.getElementById("overlay");
-    var barfull = document.getElementById("barfull");
-    var pct = document.getElementById("pct");
-    var hint = document.getElementById("hint");
-    var startbtn = document.getElementById("startbtn");
-    var errBox = document.getElementById("err");
-    var isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    var overlay=document.getElementById("overlay"),barfull=document.getElementById("barfull"),
+        pct=document.getElementById("pct"),hint=document.getElementById("hint"),startbtn=document.getElementById("startbtn"),
+        dbgbtn=document.getElementById("dbgbtn"),dbg=document.getElementById("dbg"),dbglog=document.getElementById("dbglog"),
+        canvas=document.getElementById("unity-canvas");
+    var isMobile=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    var isIOS=/iPhone|iPad|iPod/i.test(navigator.userAgent);
+    var lines=[];
 
-    var logLines = [];
-    function render(){
-      if(!logLines.length) return;
-      errBox.style.display = "block";
-      hint.style.display = "none";
-      errBox.textContent = logLines.slice(-40).join("\n");
+    function stamp(){var d=new Date();return d.toLocaleTimeString()+"."+String(d.getMilliseconds()).padStart(3,"0");}
+    function push(cls,tag,text){
+      lines.push({cls:cls,s:"["+stamp()+"] "+tag+text});
+      var d=document.createElement("div");d.className="l-"+cls;d.textContent=lines[lines.length-1].s;dbglog.appendChild(d);
+      dbglog.scrollTop=dbglog.scrollHeight;
+      if(cls==="error"||cls==="warn") dbgbtn.classList.add("alert");
     }
-    function addLine(tag, args){
-      try{
-        var s = Array.prototype.map.call(args, function(a){
-          if(a instanceof Error) return a.message + "\n" + (a.stack||"");
-          if(typeof a === "object") try{return JSON.stringify(a);}catch(e){return String(a);}
-          return String(a);
-        }).join(" ");
-        logLines.push(tag + s);
-        render();
-      }catch(e){}
-    }
-    function showErr(msg){ logLines.push("⚠ " + msg); render(); }
+    function argStr(args){return Array.prototype.map.call(args,function(a){
+      if(a instanceof Error) return (a.message||"")+"\n"+(a.stack||"");
+      if(a&&typeof a==="object"){try{return JSON.stringify(a);}catch(e){return String(a);}}
+      return String(a);}).join(" ");}
 
-    // Capture Unity/browser console so errors are visible on the phone screen
-    var _err = console.error.bind(console), _warn = console.warn.bind(console);
-    console.error = function(){ addLine("❌ ", arguments); _err.apply(null, arguments); };
-    console.warn  = function(){ addLine("⚠ ",  arguments); _warn.apply(null, arguments); };
-    window.addEventListener("error", function(e){ showErr((e.message||"error") + (e.filename?("\n@"+e.filename+":"+e.lineno):"")); });
-    window.addEventListener("unhandledrejection", function(e){ showErr("promise: " + (e.reason && (e.reason.message||e.reason))); });
+    ["log","info","warn","error"].forEach(function(k){
+      var orig=console[k]?console[k].bind(console):function(){};
+      var cls=k==="log"?"log":k;
+      console[k]=function(){ push(cls==="info"?"info":cls, k==="error"?"❌ ":k==="warn"?"⚠ ":"• ", argStr(arguments)); orig.apply(null,arguments); };
+    });
+    window.addEventListener("error",function(e){push("error","❌ ",(e.message||"error")+(e.filename?("\n@"+e.filename+":"+e.lineno):""));});
+    window.addEventListener("unhandledrejection",function(e){push("error","❌ promise: ",String(e.reason&&(e.reason.stack||e.reason.message||e.reason)));});
+    console.log("page ready · UA="+navigator.userAgent);
 
-    var config = {
-      arguments: [],
-      dataUrl: "Build/webgl.data",
-      frameworkUrl: "Build/webgl.framework.js",
-      codeUrl: "Build/webgl.wasm",
-      streamingAssetsUrl: "StreamingAssets",
-      companyName: "Karma",
-      productName: "Goober Dash",
-      productVersion: "1.0",
-      showBanner: function(msg,type){ if(type==="error") showErr(msg); },
-      matchWebGLToCanvasSize: true,
+    dbgbtn.onclick=function(){dbg.classList.add("open");dbgbtn.classList.remove("alert");};
+    document.getElementById("closebtn").onclick=function(){dbg.classList.remove("open");};
+    document.getElementById("clearbtn").onclick=function(){lines=[];dbglog.innerHTML="";};
+    document.getElementById("copybtn").onclick=function(){
+      var txt=lines.map(function(l){return l.s;}).join("\n");
+      function ok(){var c=document.getElementById("copied");c.style.display="block";setTimeout(function(){c.style.display="none";},1200);}
+      if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(ok,function(){fallback(txt);ok();});}
+      else{fallback(txt);ok();}
     };
-    // Lower memory/GPU pressure on phones (helps avoid iOS Safari tab crashes)
-    if (isMobile) config.devicePixelRatio = 1;
+    function fallback(txt){var t=document.createElement("textarea");t.value=txt;document.body.appendChild(t);t.select();try{document.execCommand("copy");}catch(e){}document.body.removeChild(t);}
+
+    var config={
+      arguments:[],dataUrl:"Build/webgl.data",frameworkUrl:"Build/webgl.framework.js",codeUrl:"Build/webgl.wasm",
+      streamingAssetsUrl:"StreamingAssets",companyName:"Karma",productName:"Goober Dash",productVersion:"1.0",
+      autoSyncPersistentDataPath:true,matchWebGLToCanvasSize:true
+    };
+    if(isMobile) config.devicePixelRatio=1;
 
     function boot(){
-      startbtn.style.display = "none";
-      pct.textContent = "Loading… 0%";
-      var script = document.createElement("script");
-      script.src = "Build/webgl.loader.js";
-      script.onload = function(){
-        createUnityInstance(canvas, config, function(p){
-          var v = Math.round(p*100);
-          barfull.style.width = v + "%";
-          pct.textContent = "Loading… " + v + "%";
-        }).then(function(){
-          overlay.classList.add("hidden");
-          setTimeout(function(){ overlay.style.display = "none"; }, 500);
-        }).catch(function(message){ showErr(String(message)); });
+      startbtn.style.display="none"; pct.textContent="Loading… 0%";
+      var s=document.createElement("script"); s.src="Build/webgl.loader.js";
+      s.onload=function(){
+        createUnityInstance(canvas,config,function(p){var v=Math.round(p*100);barfull.style.width=v+"%";pct.textContent="Loading… "+v+"%";})
+          .then(function(){overlay.classList.add("hidden");setTimeout(function(){overlay.style.display="none";},500);console.log("Unity instance started OK");})
+          .catch(function(m){console.error("createUnityInstance failed: "+m);});
       };
-      script.onerror = function(){ showErr("Не удалось загрузить webgl.loader.js"); };
-      document.body.appendChild(script);
+      s.onerror=function(){console.error("Failed to load Build/webgl.loader.js");};
+      document.body.appendChild(s);
     }
 
-    // iOS/Safari: start on a tap (gesture unlocks audio + gives a stable start point)
-    if (isMobile && /iPhone|iPad|iPod/i.test(navigator.userAgent)) {
-      document.getElementById("bar").style.display = "none";
-      pct.textContent = "";
-      hint.textContent = "iPhone/Safari: нажми «Играть». Если вылетит — попробуй на Android/Chrome.";
-      startbtn.style.display = "inline-block";
-      startbtn.onclick = boot;
-    } else {
-      boot();
-    }
+    if(isIOS){
+      document.getElementById("bar").style.display="none"; pct.textContent="";
+      hint.textContent="iPhone/Safari: нажми «Играть».";
+      startbtn.style.display="inline-block"; startbtn.onclick=boot;
+    } else { boot(); }
   </script>
 </body>
 </html>
