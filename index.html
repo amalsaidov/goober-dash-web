@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <title>Goober Dash</title>
+  <title>Sakura Dash</title>
   <link rel="shortcut icon" href="TemplateData/favicon.ico">
   <style>
     html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#0A0E1A;
@@ -44,7 +44,7 @@
 <body>
   <canvas id="unity-canvas" tabindex="-1"></canvas>
   <div id="overlay">
-    <div id="title">GOOBER DASH</div>
+    <div id="title">SAKURA DASH</div>
     <div id="bar"><i id="barfull"></i></div>
     <div id="pct">Loading… 0%</div>
     <div id="hint">Первая загрузка ~61 МБ — подожди пару секунд на Wi-Fi.</div>
@@ -104,10 +104,10 @@
     };
     function fallback(txt){var t=document.createElement("textarea");t.value=txt;document.body.appendChild(t);t.select();try{document.execCommand("copy");}catch(e){}document.body.removeChild(t);}
 
-    var VER="20261216e"; // bump each deploy to bust Unity/browser cache
+    var VER="20261216f"; // bump each deploy to bust Unity/browser cache
     var config={
       arguments:[],dataUrl:"Build/webgl.data?v="+VER,frameworkUrl:"Build/webgl.framework.js?v="+VER,codeUrl:"Build/webgl.wasm?v="+VER,
-      streamingAssetsUrl:"StreamingAssets",companyName:"Karma",productName:"Goober Dash",productVersion:VER,
+      streamingAssetsUrl:"StreamingAssets",companyName:"Karma",productName:"Sakura Dash",productVersion:VER,
       autoSyncPersistentDataPath:true,matchWebGLToCanvasSize:true
     };
     // Sharper on high-DPI phones (1x looked blurry) but capped at 2x to limit GPU/memory cost.
