@@ -104,16 +104,17 @@
     };
     function fallback(txt){var t=document.createElement("textarea");t.value=txt;document.body.appendChild(t);t.select();try{document.execCommand("copy");}catch(e){}document.body.removeChild(t);}
 
+    var VER="20261216c"; // bump each deploy to bust Unity/browser cache
     var config={
-      arguments:[],dataUrl:"Build/webgl.data",frameworkUrl:"Build/webgl.framework.js",codeUrl:"Build/webgl.wasm",
-      streamingAssetsUrl:"StreamingAssets",companyName:"Karma",productName:"Goober Dash",productVersion:"1.0",
+      arguments:[],dataUrl:"Build/webgl.data?v="+VER,frameworkUrl:"Build/webgl.framework.js?v="+VER,codeUrl:"Build/webgl.wasm?v="+VER,
+      streamingAssetsUrl:"StreamingAssets",companyName:"Karma",productName:"Goober Dash",productVersion:VER,
       autoSyncPersistentDataPath:true,matchWebGLToCanvasSize:true
     };
     if(isMobile) config.devicePixelRatio=1;
 
     function boot(){
       startbtn.style.display="none"; pct.textContent="Loading… 0%";
-      var s=document.createElement("script"); s.src="Build/webgl.loader.js";
+      var s=document.createElement("script"); s.src="Build/webgl.loader.js?v="+VER;
       s.onload=function(){
         createUnityInstance(canvas,config,function(p){var v=Math.round(p*100);barfull.style.width=v+"%";pct.textContent="Loading… "+v+"%";})
           .then(function(){overlay.classList.add("hidden");setTimeout(function(){overlay.style.display="none";},500);console.log("Unity instance started OK");})
