@@ -39,10 +39,24 @@
     .l-error{color:#ff8a8a}.l-warn{color:#ffd27a}.l-log{color:#9FB0CC}.l-info{color:#8ad7ff}
     #copied{position:fixed;left:50%;top:20px;transform:translateX(-50%);z-index:50;background:#22C55E;color:#06121f;
       padding:8px 16px;border-radius:10px;font-weight:700;display:none}
+
+    /* Landscape lock — Sakura Dash is played horizontally */
+    #orient{display:none;position:fixed;inset:0;z-index:100000;background:#0A0E1A;color:#F6EAD9;
+      flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:30px}
+    #orient .ic{font-size:70px;animation:rot 1.8s ease-in-out infinite}
+    #orient .h{font-size:24px;font-weight:800;color:#FFC70D}
+    #orient .s{font-size:15px;color:#9FB0CC;line-height:1.5}
+    @keyframes rot{0%,38%{transform:rotate(0)}62%,100%{transform:rotate(90deg)}}
+    @media (orientation:portrait){ body.mob #orient{display:flex} }
   </style>
 </head>
 <body>
   <canvas id="unity-canvas" tabindex="-1"></canvas>
+  <div id="orient">
+    <div class="ic">📱</div>
+    <div class="h">Поверни телефон</div>
+    <div class="s">Sakura Dash играется горизонтально<br>Please rotate your device to landscape</div>
+  </div>
   <div id="overlay">
     <div id="title">SAKURA DASH</div>
     <div id="bar"><i id="barfull"></i></div>
@@ -71,6 +85,8 @@
     var isMobile=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
     var isIOS=/iPhone|iPad|iPod/i.test(navigator.userAgent);
     var lines=[];
+    if(isMobile) document.body.classList.add("mob");
+    function tryLockLandscape(){try{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock("landscape").catch(function(){});}catch(e){}}
 
     function stamp(){var d=new Date();return d.toLocaleTimeString()+"."+String(d.getMilliseconds()).padStart(3,"0");}
     function push(cls,tag,text){
@@ -104,7 +120,7 @@
     };
     function fallback(txt){var t=document.createElement("textarea");t.value=txt;document.body.appendChild(t);t.select();try{document.execCommand("copy");}catch(e){}document.body.removeChild(t);}
 
-    var VER="20261217h"; // bump each deploy to bust Unity/browser cache
+    var VER="20261217i"; // bump each deploy to bust Unity/browser cache
     var config={
       arguments:[],dataUrl:"Build/webgl.data?v="+VER,frameworkUrl:"Build/webgl.framework.js?v="+VER,codeUrl:"Build/webgl.wasm?v="+VER,
       streamingAssetsUrl:"StreamingAssets",companyName:"Karma",productName:"Sakura Dash",productVersion:VER,
@@ -114,6 +130,7 @@
     if(isMobile) config.devicePixelRatio=Math.min(window.devicePixelRatio||1, 2);
 
     function boot(){
+      tryLockLandscape();
       startbtn.style.display="none"; pct.textContent="Loading… 0%";
       var s=document.createElement("script"); s.src="Build/webgl.loader.js?v="+VER;
       s.onload=function(){
