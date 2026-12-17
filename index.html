@@ -126,14 +126,14 @@
     };
     function fallback(txt){var t=document.createElement("textarea");t.value=txt;document.body.appendChild(t);t.select();try{document.execCommand("copy");}catch(e){}document.body.removeChild(t);}
 
-    var VER="20261217m"; // bump each deploy to bust Unity/browser cache
+    var VER="20261217n"; // bump each deploy to bust Unity/browser cache
     var config={
       arguments:[],dataUrl:"Build/webgl.data?v="+VER,frameworkUrl:"Build/webgl.framework.js?v="+VER,codeUrl:"Build/webgl.wasm?v="+VER,
       streamingAssetsUrl:"StreamingAssets",companyName:"Karma",productName:"Sakura Dash",productVersion:VER,
       autoSyncPersistentDataPath:true,matchWebGLToCanvasSize:true
     };
-    // Sharper on high-DPI phones (1x looked blurry) but capped at 2x to limit GPU/memory cost.
-    if(isMobile) config.devicePixelRatio=Math.min(window.devicePixelRatio||1, 2);
+    // Sharper on high-DPI phones (1x/2x looked blurry on 3x iPhones); cap at 3x.
+    if(isMobile) config.devicePixelRatio=Math.min(window.devicePixelRatio||1, 3);
 
     function boot(){
       tryLockLandscape();
