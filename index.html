@@ -33,6 +33,7 @@
     #dbgbtn{position:fixed;right:10px;bottom:10px;z-index:30;width:46px;height:46px;border-radius:50%;
       border:none;background:#1B2742;color:#EAF0FF;font-size:20px;box-shadow:0 2px 10px rgba(0,0,0,.5)}
     #dbgbtn.alert{background:#ef4444;animation:pulse 1s infinite}
+    #dbgbtn{display:none} #dbgbtn.show,#dbgbtn.alert{display:block}  /* only with ?debug=1 or after an error */
     @keyframes pulse{50%{opacity:.5}}
     #dbg{position:fixed;inset:0;z-index:40;display:none;flex-direction:column;background:rgba(5,7,14,.97)}
     #dbg.open{display:flex}
@@ -67,11 +68,12 @@
     <div id="title">SAKURA DASH</div>
     <div id="bar"><i id="barfull"></i></div>
     <div id="pct">Loading… 0%</div>
-    <div id="hint">Первая загрузка ~61 МБ — подожди пару секунд на Wi-Fi.</div>
+    <div id="hint">Первая загрузка ~40 МБ — подожди пару секунд на Wi-Fi.</div>
     <button id="startbtn">▶ Играть</button>
   </div>
 
   <button id="dbgbtn" title="Diagnostics">🐞</button>
+  <script>if(/[?&]debug=1/.test(location.search))document.getElementById("dbgbtn").classList.add("show");</script>
   <div id="dbg">
     <header>
       <b>Diagnostics / Логи</b>
@@ -126,7 +128,7 @@
     };
     function fallback(txt){var t=document.createElement("textarea");t.value=txt;document.body.appendChild(t);t.select();try{document.execCommand("copy");}catch(e){}document.body.removeChild(t);}
 
-    var VER="20261219d"; // bump each deploy to bust Unity/browser cache
+    var VER="20261219e"; // bump each deploy to bust Unity/browser cache
     var config={
       arguments:[],dataUrl:"Build/webgl.data.unityweb?v="+VER,frameworkUrl:"Build/webgl.framework.js.unityweb?v="+VER,codeUrl:"Build/webgl.wasm.unityweb?v="+VER,
       streamingAssetsUrl:"StreamingAssets",companyName:"Karma",productName:"Sakura Dash",productVersion:VER,
