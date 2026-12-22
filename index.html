@@ -129,7 +129,7 @@
     };
     function fallback(txt){var t=document.createElement("textarea");t.value=txt;document.body.appendChild(t);t.select();try{document.execCommand("copy");}catch(e){}document.body.removeChild(t);}
 
-    var VER="202612221510"; // bump each deploy to bust Unity/browser cache
+    var VER="202612221554"; // bump each deploy to bust Unity/browser cache
     var config={
       arguments:[],dataUrl:"Build/webgl.data.unityweb?v="+VER,frameworkUrl:"Build/webgl.framework.js.unityweb?v="+VER,codeUrl:"Build/webgl.wasm.unityweb?v="+VER,
       streamingAssetsUrl:"StreamingAssets",companyName:"Karma",productName:"Sakura Dash",productVersion:VER,
