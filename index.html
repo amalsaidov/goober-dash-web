@@ -137,13 +137,36 @@
     // Sharper on high-DPI phones (1x/2x looked blurry on 3x iPhones); cap at 3x.
     if(isMobile) config.devicePixelRatio=Math.min(window.devicePixelRatio||1, /Android/i.test(navigator.userAgent) ? 1.75 : 2.0);   // iOS 2.5 -> 2.0 (2026-12-21): ~36% fewer pixels, iPhone lag   // Android GPUs choke on 3x fill-rate with the big hand-made maps
 
+    // 2026-12-22 Kris: "lags while running on iPhone". Adaptive resolution: watch real fps; when it sags, render fewer
+    // pixels (devicePixelRatio -0.25 per step, floor 1.0). The device remembers what it can hold (localStorage).
+    var DPR_KEY="sd_dpr_v1";
+    try{ var saved=parseFloat(localStorage.getItem(DPR_KEY)); if(isMobile && saved>0 && config.devicePixelRatio) config.devicePixelRatio=Math.min(config.devicePixelRatio,saved); }catch(e){}
+    function adaptDpr(inst){
+      if(!isMobile) return;
+      var dpr=config.devicePixelRatio||window.devicePixelRatio||1; inst.Module.devicePixelRatio=dpr;
+      var frames=0, t0=performance.now(), warm=t0+6000, bad=0;
+      function tick(t){
+        frames++;
+        if(t-t0>=2000){
+          var fps=frames*1000/(t-t0); frames=0; t0=t;
+          if(t>warm && document.visibilityState==="visible"){
+            bad = fps<50 ? bad+1 : 0;
+            if(bad>=2 && dpr>1.0){ dpr=Math.max(1.0, Math.round((dpr-0.25)*100)/100); inst.Module.devicePixelRatio=dpr; bad=0; warm=t+3000;
+              try{localStorage.setItem(DPR_KEY,String(dpr));}catch(e){} console.log("[dpr] fps "+fps.toFixed(0)+" -> devicePixelRatio "+dpr); }
+          }
+        }
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    }
+
     function boot(){
       tryLockLandscape();
       startbtn.style.display="none"; pct.textContent="Loading… 0%";
       var s=document.createElement("script"); s.src="Build/webgl.loader.js?v="+VER;
       s.onload=function(){
         createUnityInstance(canvas,config,function(p){var v=Math.round(p*100);barfull.style.width=v+"%";pct.textContent="Loading… "+v+"%";})
-          .then(function(){overlay.classList.add("hidden");setTimeout(function(){overlay.style.display="none";},500);console.log("Unity instance started OK");})
+          .then(function(inst){window.__unity=inst;adaptDpr(inst);overlay.classList.add("hidden");setTimeout(function(){overlay.style.display="none";},500);console.log("Unity instance started OK");})
           .catch(function(m){console.error("createUnityInstance failed: "+m);});
       };
       s.onerror=function(){console.error("Failed to load Build/webgl.loader.js");};
