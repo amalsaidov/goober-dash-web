@@ -144,12 +144,29 @@
     };
     function fallback(txt){var t=document.createElement("textarea");t.value=txt;document.body.appendChild(t);t.select();try{document.execCommand("copy");}catch(e){}document.body.removeChild(t);}
 
-    var VER="202612240310"; // bump each deploy to bust Unity/browser cache
+    var VER="202612240327"; // bump each deploy to bust Unity/browser cache
     var config={
       arguments:[],dataUrl:"Build/webgl.data.unityweb?v="+VER,frameworkUrl:"Build/webgl.framework.js.unityweb?v="+VER,codeUrl:"Build/webgl.wasm.unityweb?v="+VER,
       streamingAssetsUrl:"StreamingAssets",companyName:"Karma",productName:"Sakura Dash",productVersion:VER,
       autoSyncPersistentDataPath:true,matchWebGLToCanvasSize:true
     };
+    // U80: phones/tablets get ASTC textures (hardware, ~4-8x less GPU memory than CPU-unpacked DXT); desktop GPUs keep DXT.
+    // ?tex=astc|dxt forces one (testing).
+    (function(){
+      var tex="dxt", m=/[?&]tex=(astc|dxt)/.exec(location.search);
+      try{
+        var c=document.createElement("canvas"), gl=c.getContext("webgl2")||c.getContext("webgl");
+        if(gl){
+          var s3=!!(gl.getExtension("WEBGL_compressed_texture_s3tc")||gl.getExtension("WEBKIT_WEBGL_compressed_texture_s3tc"));
+          var astc=!!gl.getExtension("WEBGL_compressed_texture_astc");
+          if(astc && !s3) tex="astc";
+          var lc=gl.getExtension("WEBGL_lose_context"); if(lc) lc.loseContext();
+        }
+      }catch(e){}
+      if(m) tex=m[1];
+      if(tex==="astc") config.dataUrl="Build/webgl.astc.data.unityweb?v="+VER;
+      window.__tex=tex; console.log("[tex] "+tex);
+    })();
     // Sharper on high-DPI phones (1x/2x looked blurry on 3x iPhones); cap at 3x.
     if(isMobile) config.devicePixelRatio=Math.min(window.devicePixelRatio||1, 2.0);   // Q1 24.12: Android 1.75 -> 2.0 (same sharpness on every phone)   // iOS 2.5 -> 2.0 (2026-12-21): ~36% fewer pixels, iPhone lag   // Android GPUs choke on 3x fill-rate with the big hand-made maps
 
@@ -188,7 +205,8 @@
       s.onload=function(){
         createUnityInstance(canvas,config,function(p){var v=Math.round(p*100);barfull.style.width=v+"%";pct.textContent="Loading… "+v+"%";})
           .then(function(inst){window.__unity=inst;if(tipTimer)clearInterval(tipTimer);adaptDpr(inst);overlay.classList.add("hidden");setTimeout(function(){overlay.style.display="none";},500);console.log("Unity instance started OK");})
-          .catch(function(m){console.error("createUnityInstance failed: "+m);});
+          .catch(function(m){console.error("createUnityInstance failed: "+m);
+            if(window.__tex==="astc"&&!window.__texRetry){window.__texRetry=1;window.__tex="dxt";config.dataUrl="Build/webgl.data.unityweb?v="+VER;s.onload();}});
       };
       s.onerror=function(){console.error("Failed to load Build/webgl.loader.js");};
       document.body.appendChild(s);
