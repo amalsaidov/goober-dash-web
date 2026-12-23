@@ -23,9 +23,9 @@
     #overlay.hidden{opacity:0;pointer-events:none}
     #title{font-size:30px;font-weight:800;color:#FFC70D;letter-spacing:.5px}
     #bar{width:min(70vw,320px);height:12px;border-radius:8px;background:#1B2742;overflow:hidden}
-    #bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#22D3EE,#3B82F6);transition:width .2s}
+    #bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#FF7AA8,#E91E63);transition:width .2s}
     #pct{font-size:15px;color:#9FB0CC}
-    #hint{font-size:13px;color:#5A6B85;max-width:80vw}
+    #hint{font-size:14px;color:#C9B8D9;max-width:80vw;min-height:2.6em}
     #startbtn{display:none;margin-top:4px;padding:14px 28px;font-size:17px;font-weight:700;color:#06121f;
       background:#FFC70D;border:none;border-radius:14px}
 
@@ -129,7 +129,7 @@
     };
     function fallback(txt){var t=document.createElement("textarea");t.value=txt;document.body.appendChild(t);t.select();try{document.execCommand("copy");}catch(e){}document.body.removeChild(t);}
 
-    var VER="202612231432"; // bump each deploy to bust Unity/browser cache
+    var VER="202612231448"; // bump each deploy to bust Unity/browser cache
     var config={
       arguments:[],dataUrl:"Build/webgl.data.unityweb?v="+VER,frameworkUrl:"Build/webgl.framework.js.unityweb?v="+VER,codeUrl:"Build/webgl.wasm.unityweb?v="+VER,
       streamingAssetsUrl:"StreamingAssets",companyName:"Karma",productName:"Sakura Dash",productVersion:VER,
@@ -161,13 +161,18 @@
       requestAnimationFrame(tick);
     }
 
+    // U66: rotating tips under the first-boot bar (EN/RU by browser language)
+    var RU=/^ru/i.test(navigator.language||""), TIPS=RU?["Совет · отталкивайся от стен, чтобы забираться в шахты","Совет · ПРЫЖОК ещё раз в воздухе — двойной прыжок","Совет · РЫВОК работает и в воздухе","Совет · в каждом раунде проходит первая половина","Совет · монеты лежат на рискованных путях"]:["Tip · push off walls to climb shafts","Tip · press JUMP again in the air for a double jump","Tip · DASH works in the air too","Tip · only the front half goes through each round","Tip · coins sit on the risky routes"];
+    var tipI=Math.floor(Math.random()*TIPS.length), tipTimer=null;
+    function startTips(){ var hint0=hint.textContent; hint.textContent=TIPS[tipI]; tipTimer=setInterval(function(){tipI=(tipI+1)%TIPS.length;hint.textContent=TIPS[tipI];},3200); }
     function boot(){
+      if(!tipTimer) startTips();
       tryLockLandscape();
       startbtn.style.display="none"; pct.textContent="Loading… 0%";
       var s=document.createElement("script"); s.src="Build/webgl.loader.js?v="+VER;
       s.onload=function(){
         createUnityInstance(canvas,config,function(p){var v=Math.round(p*100);barfull.style.width=v+"%";pct.textContent="Loading… "+v+"%";})
-          .then(function(inst){window.__unity=inst;adaptDpr(inst);overlay.classList.add("hidden");setTimeout(function(){overlay.style.display="none";},500);console.log("Unity instance started OK");})
+          .then(function(inst){window.__unity=inst;if(tipTimer)clearInterval(tipTimer);adaptDpr(inst);overlay.classList.add("hidden");setTimeout(function(){overlay.style.display="none";},500);console.log("Unity instance started OK");})
           .catch(function(m){console.error("createUnityInstance failed: "+m);});
       };
       s.onerror=function(){console.error("Failed to load Build/webgl.loader.js");};
