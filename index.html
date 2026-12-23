@@ -144,18 +144,18 @@
     };
     function fallback(txt){var t=document.createElement("textarea");t.value=txt;document.body.appendChild(t);t.select();try{document.execCommand("copy");}catch(e){}document.body.removeChild(t);}
 
-    var VER="202612232356"; // bump each deploy to bust Unity/browser cache
+    var VER="202612240006"; // bump each deploy to bust Unity/browser cache
     var config={
       arguments:[],dataUrl:"Build/webgl.data.unityweb?v="+VER,frameworkUrl:"Build/webgl.framework.js.unityweb?v="+VER,codeUrl:"Build/webgl.wasm.unityweb?v="+VER,
       streamingAssetsUrl:"StreamingAssets",companyName:"Karma",productName:"Sakura Dash",productVersion:VER,
       autoSyncPersistentDataPath:true,matchWebGLToCanvasSize:true
     };
     // Sharper on high-DPI phones (1x/2x looked blurry on 3x iPhones); cap at 3x.
-    if(isMobile) config.devicePixelRatio=Math.min(window.devicePixelRatio||1, /Android/i.test(navigator.userAgent) ? 1.75 : 2.0);   // iOS 2.5 -> 2.0 (2026-12-21): ~36% fewer pixels, iPhone lag   // Android GPUs choke on 3x fill-rate with the big hand-made maps
+    if(isMobile) config.devicePixelRatio=Math.min(window.devicePixelRatio||1, 2.0);   // Q1 24.12: Android 1.75 -> 2.0 (same sharpness on every phone)   // iOS 2.5 -> 2.0 (2026-12-21): ~36% fewer pixels, iPhone lag   // Android GPUs choke on 3x fill-rate with the big hand-made maps
 
     // 2026-12-22 Kris: "lags while running on iPhone". Adaptive resolution: watch real fps; when it sags, render fewer
     // pixels (devicePixelRatio -0.25 per step, floor 1.0). The device remembers what it can hold (localStorage).
-    var DPR_KEY="sd_dpr_v1";
+    var DPR_KEY="sd_dpr_v2";   // Q1: v1 kept phones stuck at 1.0 forever (soapy) -> fresh start, floor 1.5
     try{ var saved=parseFloat(localStorage.getItem(DPR_KEY)); if(isMobile && saved>0 && config.devicePixelRatio) config.devicePixelRatio=Math.min(config.devicePixelRatio,saved); }catch(e){}
     function adaptDpr(inst){
       if(!isMobile) return;
@@ -167,7 +167,7 @@
           var fps=frames*1000/(t-t0); frames=0; t0=t;
           if(t>warm && document.visibilityState==="visible"){
             bad = fps<50 ? bad+1 : 0;
-            if(bad>=2 && dpr>1.0){ dpr=Math.max(1.0, Math.round((dpr-0.25)*100)/100); inst.Module.devicePixelRatio=dpr; bad=0; warm=t+3000;
+            if(bad>=2 && dpr>1.5){ dpr=Math.max(1.5, Math.round((dpr-0.25)*100)/100); inst.Module.devicePixelRatio=dpr; bad=0; warm=t+3000;
               try{localStorage.setItem(DPR_KEY,String(dpr));}catch(e){} console.log("[dpr] fps "+fps.toFixed(0)+" -> devicePixelRatio "+dpr); }
           }
         }
