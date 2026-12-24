@@ -105,23 +105,27 @@
         pct=document.getElementById("pct"),hint=document.getElementById("hint"),startbtn=document.getElementById("startbtn"),
         dbgbtn=document.getElementById("dbgbtn"),dbg=document.getElementById("dbg"),dbglog=document.getElementById("dbglog"),
         canvas=document.getElementById("unity-canvas");
-    var isMobile=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-    var isIOS=/iPhone|iPad|iPod/i.test(navigator.userAgent);
+    // OPT3: iPadOS 13+ Safari reports a "Macintosh" UA -> detect it by touch points (Macs report 0)
+    var isIPadOS=/Macintosh/.test(navigator.userAgent) && (navigator.maxTouchPoints||0)>1;
+    var isMobile=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || isIPadOS;
+    var isIOS=/iPhone|iPad|iPod/i.test(navigator.userAgent) || isIPadOS;
     var lines=[];
     if(isMobile) document.body.classList.add("mob");
     function tryLockLandscape(){try{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock("landscape").catch(function(){});}catch(e){}}
 
     function stamp(){var d=new Date();return d.toLocaleTimeString()+"."+String(d.getMilliseconds()).padStart(3,"0");}
+    // OPT8: messages go to a bounded ring of strings; DOM rows are built only while the debug panel is open
+    var DBG=/[?&]debug=1/.test(location.search);
+    function row(l){var d=document.createElement("div");d.className="l-"+l.cls;d.textContent=l.s;return d;}
     function push(cls,tag,text){
       lines.push({cls:cls,s:"["+stamp()+"] "+tag+text});
-      if(lines.length>400){lines.shift(); if(dbglog.firstChild) dbglog.removeChild(dbglog.firstChild);}   // bounded: no DOM growth on long sessions
-      var d=document.createElement("div");d.className="l-"+cls;d.textContent=lines[lines.length-1].s;dbglog.appendChild(d);
-      dbglog.scrollTop=dbglog.scrollHeight;
-      if(cls==="error"||cls==="warn") dbgbtn.classList.add("alert");
+      if(lines.length>400){lines.shift(); if(dbg.classList.contains("open")&&dbglog.firstChild) dbglog.removeChild(dbglog.firstChild);}
+      if(dbg.classList.contains("open")){dbglog.appendChild(row(lines[lines.length-1]));dbglog.scrollTop=dbglog.scrollHeight;}
+      if(DBG&&(cls==="error"||cls==="warn")) dbgbtn.classList.add("alert");
     }
     function argStr(args){return Array.prototype.map.call(args,function(a){
       if(a instanceof Error) return (a.message||"")+"\n"+(a.stack||"");
-      if(a&&typeof a==="object"){try{return JSON.stringify(a);}catch(e){return String(a);}}
+      if(a&&typeof a==="object"){if(!DBG) return String(a); try{return JSON.stringify(a);}catch(e){return String(a);}}
       return String(a);}).join(" ");}
 
     ["log","info","warn","error"].forEach(function(k){
@@ -133,8 +137,8 @@
     window.addEventListener("unhandledrejection",function(e){push("error","❌ promise: ",String(e.reason&&(e.reason.stack||e.reason.message||e.reason)));});
     console.log("page ready · UA="+navigator.userAgent);
 
-    dbgbtn.onclick=function(){dbg.classList.add("open");dbgbtn.classList.remove("alert");};
-    document.getElementById("closebtn").onclick=function(){dbg.classList.remove("open");};
+    dbgbtn.onclick=function(){var f=document.createDocumentFragment();lines.forEach(function(l){f.appendChild(row(l));});dbglog.innerHTML="";dbglog.appendChild(f);dbg.classList.add("open");dbglog.scrollTop=dbglog.scrollHeight;dbgbtn.classList.remove("alert");};
+    document.getElementById("closebtn").onclick=function(){dbg.classList.remove("open");dbglog.innerHTML="";};
     document.getElementById("clearbtn").onclick=function(){lines=[];dbglog.innerHTML="";};
     document.getElementById("copybtn").onclick=function(){
       var txt=lines.map(function(l){return l.s;}).join("\n");
@@ -144,7 +148,7 @@
     };
     function fallback(txt){var t=document.createElement("textarea");t.value=txt;document.body.appendChild(t);t.select();try{document.execCommand("copy");}catch(e){}document.body.removeChild(t);}
 
-    var VER="202612241118"; // bump each deploy to bust Unity/browser cache
+    var VER="202612241155"; // bump each deploy to bust Unity/browser cache
     var config={
       arguments:[],dataUrl:"Build/webgl.data.unityweb?v="+VER,frameworkUrl:"Build/webgl.framework.js.unityweb?v="+VER,codeUrl:"Build/webgl.wasm.unityweb?v="+VER,
       streamingAssetsUrl:"StreamingAssets",companyName:"Karma",productName:"Sakura Dash",productVersion:VER,
