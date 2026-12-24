@@ -29,6 +29,12 @@
     #startbtn{display:none;margin-top:4px;padding:14px 28px;font-size:17px;font-weight:700;color:#06121f;
       background:#FFC70D;border:none;border-radius:14px}
 
+    /* B1: WebGL context lost (iOS kills it in the background / under memory pressure) */
+    #lost{position:fixed;inset:0;z-index:40;display:none;flex-direction:column;align-items:center;justify-content:center;
+      gap:14px;background:rgba(10,14,26,.94);color:#EAF0FF;text-align:center;font-size:17px;cursor:pointer}
+    #lost.show{display:flex}
+    #lost b{font-size:22px;color:#FFC70D}
+
     /* Debug button + panel */
     #dbgbtn{position:fixed;right:10px;bottom:10px;z-index:30;width:46px;height:46px;border-radius:50%;
       border:none;background:#1B2742;color:#EAF0FF;font-size:20px;box-shadow:0 2px 10px rgba(0,0,0,.5)}
@@ -83,10 +89,11 @@
     <div id="title">SAKURA DASH</div>
     <div id="bar"><i id="barfull"></i></div>
     <div id="pct">Loading… 0%</div>
-    <div id="hint">Первая загрузка ~40 МБ — подожди пару секунд на Wi-Fi.</div>
+    <div id="hint"></div>
     <button id="startbtn">▶ Играть</button>
   </div>
 
+  <div id="lost"><b id="lost_h">Игра приостановлена</b><span id="lost_s">Нажми, чтобы продолжить</span></div>
   <button id="dbgbtn" title="Diagnostics">🐞</button>
   <script>if(/[?&]debug=1/.test(location.search))document.getElementById("dbgbtn").classList.add("show");</script>
   <div id="dbg">
@@ -111,6 +118,13 @@
     var isIOS=/iPhone|iPad|iPod/i.test(navigator.userAgent) || isIPadOS;
     var lines=[];
     if(isMobile) document.body.classList.add("mob");
+    // B11: Unity retries AudioContext.resume() every 400 ms; before the first tap Chrome refuses and logs a warning each time
+    // (≈200 per 90 s). Skip those attempts until the page has had a user gesture — Unity's own gesture handler resumes it then.
+    (function(){var AC=window.AudioContext||window.webkitAudioContext, ua=navigator.userActivation; if(!AC||!ua||!AC.prototype.resume) return;
+      var r=AC.prototype.resume; AC.prototype.resume=function(){ return ua.hasBeenActive ? r.apply(this,arguments) : Promise.resolve(); };})();
+    // B12: desktops have no motion sensor — hide the Generic Sensor API so Unity uses the silent devicemotion path
+    // (else "NotReadableError: Could not connect to a sensor"); phones/tablets keep the real accelerometer.
+    if(!isMobile){ try{ window.Accelerometer=undefined; }catch(e){} }
     function tryLockLandscape(){try{if(screen.orientation&&screen.orientation.lock)screen.orientation.lock("landscape").catch(function(){});}catch(e){}}
 
     function stamp(){var d=new Date();return d.toLocaleTimeString()+"."+String(d.getMilliseconds()).padStart(3,"0");}
@@ -148,10 +162,14 @@
     };
     function fallback(txt){var t=document.createElement("textarea");t.value=txt;document.body.appendChild(t);t.select();try{document.execCommand("copy");}catch(e){}document.body.removeChild(t);}
 
-    var VER="202612241355"; // bump each deploy to bust Unity/browser cache
+    // OPT12: per-file content hashes + download sizes, written by ~/goober-diag/loop/stamp.sh at deploy.
+    // Unchanged files keep their URL → browser/Unity cache hit instead of re-downloading 10 MB of wasm after every deploy.
+    var H={loader:"0d4f68fe",fw:"2463a1a5",wasm:"63dcde27",data:"32b960fa",astc:"0d0b0199"}, MB={dxt:54.4,astc:49.2};
+    var VER="202612241457"; // bump each deploy to bust Unity/browser cache
     var config={
-      arguments:[],dataUrl:"Build/webgl.data.unityweb?v="+VER,frameworkUrl:"Build/webgl.framework.js.unityweb?v="+VER,codeUrl:"Build/webgl.wasm.unityweb?v="+VER,
-      streamingAssetsUrl:"StreamingAssets",companyName:"Karma",productName:"Sakura Dash",productVersion:VER,
+      arguments:[],dataUrl:"Build/webgl.data.unityweb?v="+H.data,frameworkUrl:"Build/webgl.framework.js.unityweb?v="+H.fw,codeUrl:"Build/webgl.wasm.unityweb?v="+H.wasm,
+      streamingAssetsUrl:"StreamingAssets",companyName:"Karma",productName:"Sakura Dash",productVersion:H.data,   // OPT12: Unity's IndexedDB cache drops entries of other versions → keyed by the data hash, not the deploy
+      cacheControl:function(u){ return /\.unityweb\?v=/.test(u) ? "immutable" : "no-store"; },   // OPT12: hashed URLs never change content → no revalidation round-trip
       autoSyncPersistentDataPath:true,matchWebGLToCanvasSize:true
     };
     // U80: phones/tablets get ASTC textures (hardware, ~4-8x less GPU memory than CPU-unpacked DXT); desktop GPUs keep DXT.
@@ -168,7 +186,7 @@
         }
       }catch(e){}
       if(m) tex=m[1];
-      if(tex==="astc") config.dataUrl="Build/webgl.astc.data.unityweb?v="+VER;
+      if(tex==="astc"){ config.dataUrl="Build/webgl.astc.data.unityweb?v="+H.astc; config.productVersion=H.astc; }
       window.__tex=tex; console.log("[tex] "+tex);
     })();
     // Sharper on high-DPI phones (1x/2x looked blurry on 3x iPhones); cap at 3x.
@@ -200,25 +218,32 @@
     // U66: rotating tips under the first-boot bar (EN/RU by browser language)
     var RU=/^ru/i.test(navigator.language||""), TIPS=RU?["Совет · отталкивайся от стен, чтобы забираться в шахты","Совет · ПРЫЖОК ещё раз в воздухе — двойной прыжок","Совет · РЫВОК работает и в воздухе","Совет · в каждом раунде проходит первая половина","Совет · монеты лежат на рискованных путях"]:["Tip · push off walls to climb shafts","Tip · press JUMP again in the air for a double jump","Tip · DASH works in the air too","Tip · only the front half goes through each round","Tip · coins sit on the risky routes"];
     var tipI=Math.floor(Math.random()*TIPS.length), tipTimer=null;
-    function startTips(){ var hint0=hint.textContent; hint.textContent=TIPS[tipI]; tipTimer=setInterval(function(){tipI=(tipI+1)%TIPS.length;hint.textContent=TIPS[tipI];},3200); }
+    // OPT15: the real first-download size of the files this device gets (MB from stamp.sh)
+    var mb=MB[window.__tex]||0; hint.textContent = mb ? (RU?"Первая загрузка ~"+Math.round(mb)+" МБ, дальше — из кэша.":"First load ~"+Math.round(mb)+" MB, cached after that.") : "";
+    function startTips(){ var hint0=hint.textContent; if(!hint0) hint.textContent=TIPS[tipI]; tipTimer=setInterval(function(){tipI=(tipI+1)%TIPS.length;hint.textContent=TIPS[tipI];},3200); }
     function boot(){
       if(!tipTimer) startTips();
       tryLockLandscape();
-      startbtn.style.display="none"; pct.textContent="Loading… 0%";
-      var s=document.createElement("script"); s.src="Build/webgl.loader.js?v="+VER;
+      startbtn.style.display="none"; pct.textContent="Loading… 0%"; document.getElementById("bar").style.display="";
+      var s=document.createElement("script"); s.src="Build/webgl.loader.js?v="+H.loader;
       s.onload=function(){
         createUnityInstance(canvas,config,function(p){var v=Math.round(p*100);barfull.style.width=v+"%";pct.textContent="Loading… "+v+"%";})
           .then(function(inst){window.__unity=inst;if(tipTimer)clearInterval(tipTimer);adaptDpr(inst);overlay.classList.add("hidden");setTimeout(function(){overlay.style.display="none";},500);console.log("Unity instance started OK");})
           .catch(function(m){console.error("createUnityInstance failed: "+m);
-            if(window.__tex==="astc"&&!window.__texRetry){window.__texRetry=1;window.__tex="dxt";config.dataUrl="Build/webgl.data.unityweb?v="+VER;s.onload();}});
+            if(window.__tex==="astc"&&!window.__texRetry){window.__texRetry=1;window.__tex="dxt";config.dataUrl="Build/webgl.data.unityweb?v="+H.data;config.productVersion=H.data;s.onload();}});
       };
       s.onerror=function(){console.error("Failed to load Build/webgl.loader.js");};
       document.body.appendChild(s);
     }
 
+    // B1: lost WebGL context = black screen forever → card that reloads (progress lives in PlayerPrefs/IndexedDB)
+    if(!RU){document.getElementById("lost_h").textContent="Game paused";document.getElementById("lost_s").textContent="Tap to continue";}
+    canvas.addEventListener("webglcontextlost",function(e){e.preventDefault();console.warn("[gl] context lost");document.getElementById("lost").classList.add("show");},false);
+    document.getElementById("lost").onclick=function(){location.reload();};
+
     if(isIOS){
       document.getElementById("bar").style.display="none"; pct.textContent="";
-      hint.textContent="iPhone/Safari: нажми «Играть».";
+      hint.textContent=(RU?"iPhone/Safari: нажми «Играть».":"iPhone/Safari: tap Play.")+(mb?(RU?" Первая загрузка ~"+Math.round(mb)+" МБ.":" First load ~"+Math.round(mb)+" MB."):"");
       startbtn.style.display="inline-block"; startbtn.onclick=boot;
     } else { boot(); }
   </script>
