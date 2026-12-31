@@ -1,0 +1,5 @@
+{
+  "updated": "2026-12-31T00:00:00Z",
+  "note": "t_admin live settings. Copy to goober-dash-web/config/game.json once; the Atlas «НАСТРОЙКИ» page edits it. Keys: Assets/Resources/game_config.txt. Empty values = registry defaults.",
+  "values": {}
+}
