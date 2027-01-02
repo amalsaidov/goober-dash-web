@@ -165,8 +165,8 @@
 
     // OPT12: per-file content hashes + download sizes, written by ~/goober-diag/loop/stamp.sh at deploy.
     // Unchanged files keep their URL → browser/Unity cache hit instead of re-downloading 10 MB of wasm after every deploy.
-    var H={loader:"17ae942a",fw:"81a84907",wasm:"9809e44d",data:"3de7bb7a",astc:"59dd7eb6"}, MB={dxt:66.5,astc:60.3};
-    var VER="202701021053"; // bump each deploy to bust Unity/browser cache
+    var H={loader:"0b34598f",fw:"3bfce807",wasm:"1030bc2a",data:"f11080b5",astc:"63368f15",awasm:"",afw:""}, MB={dxt:66.6,astc:60.4};
+    var VER="202701021201"; // bump each deploy to bust Unity/browser cache
     // KRIS 01-02: the game crashes only as a Home Screen web app (standalone): no Unity IndexedDB copy of wasm+data there
     // (a ~125 MB blob write on top of the boot peak) and one-time drop of the old UnityCache db (re-download only; saves stay in /idbfs)
     window.__sdWebApp = !!(navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches)) && !/[?&]webappcache=1/.test(location.search);
@@ -205,7 +205,8 @@
         }
       }catch(e){}
       if(m) tex=m[1];
-      if(tex==="astc"){ config.dataUrl="Build/webgl.astc.data?v="+H.astc; config.productVersion=H.astc; }
+      if(tex==="astc"){ config.dataUrl="Build/webgl.astc.data?v="+H.astc; config.productVersion=H.astc;
+        if(H.awasm){ config.codeUrl="Build/webgl.astc.wasm?v="+H.awasm; config.frameworkUrl="Build/webgl.astc.framework.js?v="+H.afw; } }   // own astc code set when the passes differ
       window.__tex=tex; console.log("[tex] "+tex);
     })();
     // Sharper on high-DPI phones (1x/2x looked blurry on 3x iPhones); cap at 3x.
@@ -258,7 +259,7 @@
         createUnityInstance(canvas,config,function(p){var v=Math.round(p*100);barfull.style.width=v+"%";pct.textContent=(RU?"Загрузка… ":"Loading… ")+v+"%";})
           .then(function(inst){window.__unity=inst;setTimeout(function(){try{localStorage.removeItem("sd_boot");localStorage.setItem("sd_safe_ok",String(SAFE));}catch(e){}},12000);if(tipTimer)clearInterval(tipTimer);adaptDpr(inst);overlay.classList.add("hidden");setTimeout(function(){overlay.style.display="none";},500);console.log("Unity instance started OK");})
           .catch(function(m){console.error("createUnityInstance failed: "+m);
-            if(window.__tex==="astc"&&!window.__texRetry){window.__texRetry=1;window.__tex="dxt";config.dataUrl="Build/webgl.data?v="+H.data;config.productVersion=H.data;s.onload();}});
+            if(window.__tex==="astc"&&!window.__texRetry){window.__texRetry=1;window.__tex="dxt";config.dataUrl="Build/webgl.data?v="+H.data;config.codeUrl="Build/webgl.wasm?v="+H.wasm;config.frameworkUrl="Build/webgl.framework.js?v="+H.fw;config.productVersion=H.data;s.onload();}});
       };
       s.onerror=function(){console.error("Failed to load Build/webgl.loader.js");};
       document.body.appendChild(s);
