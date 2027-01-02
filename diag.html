@@ -1,0 +1,18 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SD diag</title><style>body{background:#0A0E1A;color:#EAF0FF;font:15px -apple-system,sans-serif;padding:14px}b{color:#ffd65a}.ok{color:#5f5}.bad{color:#f66}button{font-size:17px;padding:10px 14px;margin:8px 0;border-radius:10px;border:0;background:#ffd65a}</style></head>
+<body><h3>Sakura Dash · диагностика</h3><div id="o"></div>
+<button id="clr">Очистить кэш игры (сохранения останутся)</button><br>
+<button id="all" style="background:#f88">Очистить ВСЁ для сайта (и сохранения)</button>
+<script>
+var o=document.getElementById("o");function L(k,v,c){o.innerHTML+="<div><b>"+k+":</b> <span class='"+(c||"")+"'>"+v+"</span></div>";}
+L("UA",navigator.userAgent);L("web-app",!!(navigator.standalone||matchMedia("(display-mode: standalone)").matches));
+L("screen",screen.width+"x"+screen.height+" dpr "+devicePixelRatio);L("cores",navigator.hardwareConcurrency||"?");
+try{var c=document.createElement("canvas"),g=c.getContext("webgl2");L("WebGL2",g?"yes":"NO",g?"ok":"bad");
+if(g){L("ASTC",!!g.getExtension("WEBGL_compressed_texture_astc"));L("S3TC",!!g.getExtension("WEBGL_compressed_texture_s3tc"));L("maxTex",g.getParameter(g.MAX_TEXTURE_SIZE));var lc=g.getExtension("WEBGL_lose_context");if(lc)lc.loseContext();}}catch(e){L("WebGL2","ERR "+e,"bad");}
+[256,512,1024].forEach(function(mb){try{var m=new WebAssembly.Memory({initial:mb*16});L("wasm "+mb+"MB","ok","ok");m=null;}catch(e){L("wasm "+mb+"MB","FAIL "+e.message,"bad");}});
+if(navigator.storage&&navigator.storage.estimate)navigator.storage.estimate().then(function(e){L("storage used",(e.usage/1048576).toFixed(1)+" MB of "+(e.quota/1048576).toFixed(0)+" MB",e.usage>300*1048576?"bad":"ok");});
+if(indexedDB.databases)indexedDB.databases().then(function(d){L("IndexedDB",d.map(function(x){return x.name}).join(", ")||"(none)");});
+var drop=function(names){return Promise.all(names.map(function(n){return new Promise(function(r){var q=indexedDB.deleteDatabase(n);q.onsuccess=q.onerror=q.onblocked=function(){r();};});}));};
+document.getElementById("clr").onclick=function(){drop(["UnityCache"]).then(function(){try{localStorage.removeItem("sd_uc_drop1")}catch(e){}if(window.caches)caches.keys().then(function(k){k.forEach(function(x){caches.delete(x)})});alert("Кэш игры очищен. Закрой вкладку и открой игру заново.");});};
+document.getElementById("all").onclick=function(){if(!confirm("Удалить всё, включая сохранения?"))return;(indexedDB.databases?indexedDB.databases():Promise.resolve([])).then(function(d){return drop(d.map(function(x){return x.name}).concat(["UnityCache","/idbfs"]));}).then(function(){try{localStorage.clear()}catch(e){}alert("Всё очищено. Закрой вкладку и открой игру заново.");});};
+</script></body></html>
