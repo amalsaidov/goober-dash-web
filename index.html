@@ -25,6 +25,13 @@
     #bar{width:min(70vw,320px);height:12px;border-radius:8px;background:#1B2742;overflow:hidden}
     #bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#FF7AA8,#E91E63);transition:width .2s}
     #pct{font-size:15px;color:#9FB0CC}
+    /* rv_bootfail: card after failed boots (iPhone) — light mode / retry */
+    #bootfail{display:none;max-width:86vw;text-align:center;margin-top:6px}
+    #bootfail b{display:block;font-size:19px;color:#F6EAC9;margin-bottom:6px}
+    #bootfail span{display:block;font-size:14px;color:#C9B8D9;margin-bottom:12px;line-height:1.35}
+    #bootfail button{margin:4px 6px;padding:12px 22px;font-size:16px;font-weight:700;border-radius:12px;border:2px solid #FF8FB8;background:rgba(20,16,40,.85);color:#F6EAC9}
+    #bootfail button.primary{background:#FF8FB8;color:#1B1030;border-color:#FF8FB8}
+    #litetag{display:none;margin-top:8px;font-size:12px;color:#9FB0CC;text-decoration:underline}
     #hint{font-size:14px;color:#C9B8D9;max-width:80vw;min-height:2.6em}
     #startbtn{display:none;margin-top:4px;padding:14px 28px;font-size:17px;font-weight:700;color:#06121f;
       background:#FFC70D;border:none;border-radius:14px}
@@ -92,6 +99,8 @@
     <div id="pct">Loading… 0%</div>
     <div id="hint"></div>
     <button id="startbtn">▶ Играть</button>
+    <div id="bootfail"><b id="bf_h">Игра не запустилась</b><span id="bf_s"></span><button class="primary" id="bf_lite">Лёгкий режим</button><button id="bf_retry">Попробовать снова</button></div>
+    <a id="litetag" href="#">Лёгкий режим · выключить</a>
   </div>
 
   <div id="lost"><b id="lost_h">Игра приостановлена</b><span id="lost_s">Нажми, чтобы продолжить</span></div>
@@ -165,8 +174,8 @@
 
     // OPT12: per-file content hashes + download sizes, written by ~/goober-diag/loop/stamp.sh at deploy.
     // Unchanged files keep their URL → browser/Unity cache hit instead of re-downloading 10 MB of wasm after every deploy.
-    var H={loader:"9fad2406",fw:"591a92e0",wasm:"c4054930",data:"4ea93649",astc:"0ec4a812",awasm:"",afw:""}, MB={dxt:66.8,astc:60.6};
-    var VER="202701021935"; // bump each deploy to bust Unity/browser cache
+    var H={loader:"3b315ea1",fw:"6025f8c3",wasm:"2e215898",data:"80e5d0e3",astc:"4303ff71",awasm:"",afw:""}, MB={dxt:66.9,astc:60.7};
+    var VER="202701022216"; // bump each deploy to bust Unity/browser cache
     // KRIS 01-02: the game crashes only as a Home Screen web app (standalone): no Unity IndexedDB copy of wasm+data there
     // (a ~125 MB blob write on top of the boot peak) and one-time drop of the old UnityCache db (re-download only; saves stay in /idbfs)
     window.__sdWebApp = !!(navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches)) && !/[?&]webappcache=1/.test(location.search);
@@ -189,6 +198,28 @@
     }catch(e){}
     // level 3 (3 dead boots in a row even at 1x): a saved setting may be what kills it → local saves reset once (/idbfs)
     try{ if(isIOS && SAFE===3 && !localStorage.getItem("sd_idb_reset1")){ indexedDB.deleteDatabase("/idbfs"); localStorage.setItem("sd_idb_reset1","1"); console.log("[safe] local saves reset"); } }catch(e){}
+    // rv_bootfail (ORCH 01-02 19:27 «iPhone doesn't open, clearing data didn't help»): count boots in a row that never started
+    // (sd_fails; a crash leaves sd_boot behind, the real boot clears both) and after 2 show a card instead of a dead page:
+    // «Лёгкий режим» = level 3 (1x render) + lobby still picture (?lowvid=1, no 1080p video decode), remembered (sd_lite)
+    // until «выключить» under the Play button; «Попробовать снова» = boot at the guard's level. ?bootfail=old = no card / no
+    // lite, ?bootfail=test = show the card now (any device), ?lite=1 / ?lite=0 = force light mode on / off.
+    var BFOLD=/[?&]bootfail=old/.test(location.search), BFTEST=/[?&]bootfail=test/.test(location.search), FAILS=0, LITE=false;
+    if(!BFOLD){
+      try{
+        FAILS=parseInt(localStorage.getItem("sd_fails")||"0",10)||0;
+        if(bf){ FAILS++; localStorage.setItem("sd_fails",String(FAILS)); }
+        var lq=/[?&]lite=([01])/.exec(location.search); if(lq){ if(lq[1]==="1") localStorage.setItem("sd_lite","1"); else localStorage.removeItem("sd_lite"); }
+        LITE=localStorage.getItem("sd_lite")==="1";
+      }catch(e){}
+      if(LITE) liteOn();
+      if(FAILS || LITE || DBG) console.log("[bootfail] fails="+FAILS+" lite="+LITE);
+    }
+    function liteOn(){
+      LITE=true; if(SAFE<3){ SAFE=3; SAFE_SRC="light mode"; }
+      if(config) config.devicePixelRatio=1;
+      // the game reads its URL flags from location.href (AppUrl.Abs) → add lowvid=1 before Unity starts
+      if(!/[?&]lowvid=/.test(location.search)){ try{ var u=location.search ? location.search+"&lowvid=1" : "?lowvid=1"; history.replaceState(null,"",location.pathname+u+location.hash); }catch(e){} }
+    }
     window.__sdSafe=SAFE; if(SAFE || DBG) console.log("[safe] level "+SAFE+" · "+SAFE_SRC+(OLDSAFE?" · old rules":""));
     var config={
       arguments:[],dataUrl:"Build/webgl.data?v="+H.data,frameworkUrl:"Build/webgl.framework.js?v="+H.fw,codeUrl:"Build/webgl.wasm?v="+H.wasm,
@@ -221,6 +252,7 @@
       if(isMobile && SAFE>=2) config.devicePixelRatio=1;
     } else if(isMobile && SAFE>=1) config.devicePixelRatio=Math.min(config.devicePixelRatio||2, SAFE===1?1.5:(SAFE===2?1.25:1));   // hotfix 01-02 19:3x: the crash guard must be able to lower the resolution again (iPhone stopped opening after rv_safedpr);   // rv_safedpr: 1x on a 3x iPhone = the «blocky» picture
     if(isMobile && (SAFE || DBG)) console.log("[safe] devicePixelRatio "+config.devicePixelRatio+" (screen "+(window.devicePixelRatio||1)+")");
+    if(LITE && isMobile) config.devicePixelRatio=1;   // rv_bootfail light mode
     (function(){ var m=/[?&]dpr=([0-9.]+)/.exec(location.search); if(m) config.devicePixelRatio=Math.max(0.5,Math.min(3,parseFloat(m[1]))); })();   // iOS crash bisect: ?dpr=1   // Q1 24.12: Android 1.75 -> 2.0 (same sharpness on every phone)   // iOS 2.5 -> 2.0 (2026-12-21): ~36% fewer pixels, iPhone lag   // Android GPUs choke on 3x fill-rate with the big hand-made maps
 
     // 2026-12-22 Kris: "lags while running on iPhone". Adaptive resolution: watch real fps; when it sags, render fewer
@@ -272,15 +304,15 @@
       }
       if(!tipTimer) startTips();
       tryLockLandscape();
-      startbtn.style.display="none"; pct.textContent=(RU?"Загрузка… ":"Loading… ")+"0%"; document.getElementById("bar").style.display="";
+      startbtn.style.display="none"; document.getElementById("litetag").style.display="none"; pct.textContent=(RU?"Загрузка… ":"Loading… ")+"0%"; document.getElementById("bar").style.display="";
       var s=document.createElement("script"); s.src="Build/webgl.loader.js?v="+H.loader;
       s.onload=function(){
         createUnityInstance(canvas,config,function(p){var v=Math.round(p*100);barfull.style.width=v+"%";pct.textContent=(RU?"Загрузка… ":"Loading… ")+v+"%";})
-          .then(function(inst){window.__unity=inst;setTimeout(function(){window.__sdBootOk=1;try{localStorage.removeItem("sd_boot");var keep=SAFE /* hotfix 01-02: no climb back (N-1 re-crashed every other launch) */;localStorage.setItem("sd_safe_ok",String(keep));if(SAFE||DBG)console.log("[safe] boot ok at level "+SAFE+" -> next "+keep);}catch(e){}},12000);if(tipTimer)clearInterval(tipTimer);adaptDpr(inst);overlay.classList.add("hidden");setTimeout(function(){overlay.style.display="none";},500);console.log("Unity instance started OK");})
+          .then(function(inst){window.__unity=inst;setTimeout(function(){window.__sdBootOk=1;try{localStorage.removeItem("sd_boot");var keep=SAFE /* hotfix 01-02: no climb back (N-1 re-crashed every other launch) */;localStorage.setItem("sd_safe_ok",String(keep));localStorage.removeItem("sd_fails");if(SAFE||DBG)console.log("[safe] boot ok at level "+SAFE+" -> next "+keep);}catch(e){}},12000);if(tipTimer)clearInterval(tipTimer);adaptDpr(inst);overlay.classList.add("hidden");setTimeout(function(){overlay.style.display="none";},500);console.log("Unity instance started OK");})
           .catch(function(m){console.error("createUnityInstance failed: "+m);
-            if(window.__tex==="astc"&&!window.__texRetry){window.__texRetry=1;window.__tex="dxt";config.dataUrl="Build/webgl.data?v="+H.data;config.codeUrl="Build/webgl.wasm?v="+H.wasm;config.frameworkUrl="Build/webgl.framework.js?v="+H.fw;config.productVersion=H.data;s.onload();}});
+            if(window.__tex==="astc"&&!window.__texRetry){window.__texRetry=1;window.__tex="dxt";config.dataUrl="Build/webgl.data?v="+H.data;config.codeUrl="Build/webgl.wasm?v="+H.wasm;config.frameworkUrl="Build/webgl.framework.js?v="+H.fw;config.productVersion=H.data;s.onload();} else bootFailCard(String(m||""));});
       };
-      s.onerror=function(){console.error("Failed to load Build/webgl.loader.js");};
+      s.onerror=function(){console.error("Failed to load Build/webgl.loader.js"); bootFailCard("loader");};
       document.body.appendChild(s);
     }
 
@@ -289,7 +321,43 @@
     canvas.addEventListener("webglcontextlost",function(e){e.preventDefault();console.warn("[gl] context lost");document.getElementById("lost").classList.add("show");},false);
     document.getElementById("lost").onclick=function(){location.reload();};
 
-    if(isIOS){
+    // rv_bootfail: the card (after 2 dead boots on iOS, or when the loader / instance failed on any device)
+    function bootFailCard(why){
+      if(BFOLD) return;
+      if(tipTimer){ clearInterval(tipTimer); tipTimer=null; }
+      try{ localStorage.removeItem("sd_boot"); }catch(e){}   // the card itself is not a crash
+      var load=!!why && !BFTEST;
+      document.getElementById("bf_h").textContent = RU?"Игра не запустилась":"The game didn't start";
+      document.getElementById("bf_s").textContent = load
+        ? (RU?"Не удалось загрузить игру. Проверь интернет и попробуй снова.":"Couldn't load the game. Check the connection and try again.")
+        : (RU?"Похоже, телефону не хватило памяти. «Лёгкий режим» — ниже чёткость, без видео в меню; игра та же.":"Your phone seems to run out of memory. Light mode = lower resolution, no menu video; same game.");
+      document.getElementById("bf_lite").textContent = RU?"Лёгкий режим":"Light mode";
+      document.getElementById("bf_retry").textContent = RU?"Попробовать снова":"Try again";
+      document.getElementById("bf_lite").style.display = ((LITE && !BFTEST) || load) ? "none" : "";
+      document.getElementById("bar").style.display="none"; startbtn.style.display="none"; pct.textContent=""; hint.textContent="";
+      document.getElementById("litetag").style.display="none";
+      overlay.classList.remove("hidden"); overlay.style.display="";
+      document.getElementById("bootfail").style.display="block";
+      console.log("[bootfail] card · "+(why||("fails="+FAILS)));
+    }
+    document.getElementById("bf_lite").onclick=function(){
+      try{ localStorage.setItem("sd_lite","1"); localStorage.setItem("sd_fails","0"); }catch(e){}
+      if(window.__unity || document.querySelector('script[src^="Build/webgl.loader.js"]')){ liteOn(); location.reload(); return; }
+      liteOn(); document.getElementById("bootfail").style.display="none"; console.log("[bootfail] light mode on"); boot();
+    };
+    document.getElementById("bf_retry").onclick=function(){
+      try{ localStorage.setItem("sd_fails","0"); }catch(e){}
+      if(document.querySelector('script[src^="Build/webgl.loader.js"]')){ location.reload(); return; }
+      document.getElementById("bootfail").style.display="none"; console.log("[bootfail] retry at level "+SAFE); boot();
+    };
+    (function(){ var t=document.getElementById("litetag"); t.textContent=RU?"Лёгкий режим · выключить":"Light mode · turn off";
+      t.onclick=function(e){ e.preventDefault(); try{ localStorage.removeItem("sd_lite"); localStorage.removeItem("sd_safe_ok"); }catch(er){}
+        location.href=location.pathname+location.search.replace(/[?&](lowvid|lite)=[^&]*/g,"").replace(/^&/,"?")+location.hash; };
+      if(LITE) t.style.display="block"; })();
+    var BFCARD = !BFOLD && (BFTEST || (isIOS && FAILS>=2 && !/[?&]safe=/.test(location.search)));
+
+    if(BFCARD){ bootFailCard(""); }
+    else if(isIOS){
       document.getElementById("bar").style.display="none"; pct.textContent="";
       // design audit D129: button and hint in one language (same browser-language rule as the game), download size as a small caption
       startbtn.textContent=RU?"▶ Играть":"▶ Play";
