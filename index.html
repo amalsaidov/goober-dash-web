@@ -165,8 +165,8 @@
 
     // OPT12: per-file content hashes + download sizes, written by ~/goober-diag/loop/stamp.sh at deploy.
     // Unchanged files keep their URL → browser/Unity cache hit instead of re-downloading 10 MB of wasm after every deploy.
-    var H={loader:"17ae942a",fw:"2ad387a8",wasm:"52abc0a6",data:"16764dc1",astc:"5151d4aa"}, MB={dxt:65.4,astc:59.2};
-    var VER="202701020743"; // bump each deploy to bust Unity/browser cache
+    var H={loader:"17ae942a",fw:"81a84907",wasm:"9809e44d",data:"3de7bb7a",astc:"59dd7eb6"}, MB={dxt:66.5,astc:60.3};
+    var VER="202701021043"; // bump each deploy to bust Unity/browser cache
     // KRIS 01-02: the game crashes only as a Home Screen web app (standalone): no Unity IndexedDB copy of wasm+data there
     // (a ~125 MB blob write on top of the boot peak) and one-time drop of the old UnityCache db (re-download only; saves stay in /idbfs)
     window.__sdWebApp = !!(navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches)) && !/[?&]webappcache=1/.test(location.search);
