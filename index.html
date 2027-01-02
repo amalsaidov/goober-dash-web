@@ -170,7 +170,7 @@
     var config={
       arguments:[],dataUrl:"Build/webgl.data.unityweb?v="+H.data,frameworkUrl:"Build/webgl.framework.js.unityweb?v="+H.fw,codeUrl:"Build/webgl.wasm.unityweb?v="+H.wasm,
       streamingAssetsUrl:"StreamingAssets",companyName:"Karma",productName:"Sakura Dash",productVersion:H.data,   // OPT12: Unity's IndexedDB cache drops entries of other versions → keyed by the data hash, not the deploy
-      cacheControl:function(u){ return /\.unityweb\?v=/.test(u) ? "immutable" : "no-store"; },   // OPT12: hashed URLs never change content → no revalidation round-trip
+      cacheControl:function(u){ return /[?&]nocache=1/.test(location.search) ? "no-store" : (/\.unityweb\?v=/.test(u) ? "immutable" : "no-store"); },   // iOS crash bisect: ?nocache=1 = no IndexedDB copy   // OPT12: hashed URLs never change content → no revalidation round-trip
       autoSyncPersistentDataPath:true,matchWebGLToCanvasSize:true
     };
     // U80: phones/tablets get ASTC textures (hardware, ~4-8x less GPU memory than CPU-unpacked DXT); desktop GPUs keep DXT.
@@ -191,7 +191,8 @@
       window.__tex=tex; console.log("[tex] "+tex);
     })();
     // Sharper on high-DPI phones (1x/2x looked blurry on 3x iPhones); cap at 3x.
-    if(isMobile) config.devicePixelRatio=Math.min(window.devicePixelRatio||1, 2.0);   // Q1 24.12: Android 1.75 -> 2.0 (same sharpness on every phone)   // iOS 2.5 -> 2.0 (2026-12-21): ~36% fewer pixels, iPhone lag   // Android GPUs choke on 3x fill-rate with the big hand-made maps
+    if(isMobile) config.devicePixelRatio=Math.min(window.devicePixelRatio||1, 2.0);
+    (function(){ var m=/[?&]dpr=([0-9.]+)/.exec(location.search); if(m) config.devicePixelRatio=Math.max(0.5,Math.min(3,parseFloat(m[1]))); })();   // iOS crash bisect: ?dpr=1   // Q1 24.12: Android 1.75 -> 2.0 (same sharpness on every phone)   // iOS 2.5 -> 2.0 (2026-12-21): ~36% fewer pixels, iPhone lag   // Android GPUs choke on 3x fill-rate with the big hand-made maps
 
     // 2026-12-22 Kris: "lags while running on iPhone". Adaptive resolution: watch real fps; when it sags, render fewer
     // pixels (devicePixelRatio -0.25 per step, floor 1.0). The device remembers what it can hold (localStorage).
