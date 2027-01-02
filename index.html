@@ -165,8 +165,8 @@
 
     // OPT12: per-file content hashes + download sizes, written by ~/goober-diag/loop/stamp.sh at deploy.
     // Unchanged files keep their URL → browser/Unity cache hit instead of re-downloading 10 MB of wasm after every deploy.
-    var H={loader:"3c91a040",fw:"a7edcb72",wasm:"3bb69ca4",data:"09c3164f",astc:"879c2311"}, MB={dxt:65.3,astc:59.1};
-    var VER="202701020618"; // bump each deploy to bust Unity/browser cache
+    var H={loader:"17ae942a",fw:"2ad387a8",wasm:"52abc0a6",data:"16764dc1",astc:"5151d4aa"}, MB={dxt:65.4,astc:59.2};
+    var VER="202701020743"; // bump each deploy to bust Unity/browser cache
     var config={
       arguments:[],dataUrl:"Build/webgl.data.unityweb?v="+H.data,frameworkUrl:"Build/webgl.framework.js.unityweb?v="+H.fw,codeUrl:"Build/webgl.wasm.unityweb?v="+H.wasm,
       streamingAssetsUrl:"StreamingAssets",companyName:"Karma",productName:"Sakura Dash",productVersion:H.data,   // OPT12: Unity's IndexedDB cache drops entries of other versions → keyed by the data hash, not the deploy
