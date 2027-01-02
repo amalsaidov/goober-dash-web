@@ -165,8 +165,8 @@
 
     // OPT12: per-file content hashes + download sizes, written by ~/goober-diag/loop/stamp.sh at deploy.
     // Unchanged files keep their URL → browser/Unity cache hit instead of re-downloading 10 MB of wasm after every deploy.
-    var H={loader:"0b34598f",fw:"3bfce807",wasm:"1030bc2a",data:"f11080b5",astc:"63368f15",awasm:"",afw:""}, MB={dxt:66.6,astc:60.4};
-    var VER="202701021201"; // bump each deploy to bust Unity/browser cache
+    var H={loader:"9fad2406",fw:"591a92e0",wasm:"c4054930",data:"4ea93649",astc:"0ec4a812",awasm:"",afw:""}, MB={dxt:66.8,astc:60.6};
+    var VER="202701021811"; // bump each deploy to bust Unity/browser cache
     // KRIS 01-02: the game crashes only as a Home Screen web app (standalone): no Unity IndexedDB copy of wasm+data there
     // (a ~125 MB blob write on top of the boot peak) and one-time drop of the old UnityCache db (re-download only; saves stay in /idbfs)
     window.__sdWebApp = !!(navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone)").matches)) && !/[?&]webappcache=1/.test(location.search);
@@ -175,16 +175,21 @@
     //  - crash guard: a boot that never reached "started" leaves sd_boot behind → next load goes one SAFE level down
     //    (1: drop UnityCache + render 1.5x, 2: render 1x) and a level that booted fine is remembered (sd_safe_ok). ?safe=0|1|2 forces.
     window.__sdIOSnc = isIOS && !/[?&]ioscache=1/.test(location.search);
-    var SAFE=0;
+    //  rv_safedpr: levels 1-2 no longer lower the resolution (level 3 = at most 1.75x), a good boot at level N stores N-1
+    //  (the phone climbs back to 0), and a tab closed / hidden before "started" is not a crash. ?safedpr=old = before.
+    var OLDSAFE=/[?&]safedpr=old/.test(location.search), SAFE=0, SAFE_SRC="stored";
     try{
+      // rv_safedpr (ORCH 01-02 14:24 «iPhone blocky»): one-time reset of the sticky level on every device (?safedpr=old = keep)
+      if(!OLDSAFE && !localStorage.getItem("sd_safe_mig1")){ localStorage.removeItem("sd_safe_ok"); localStorage.removeItem("sd_boot"); localStorage.setItem("sd_safe_mig1","1"); console.log("[safe] level reset (rv_safedpr)"); }
       var okL=parseInt(localStorage.getItem("sd_safe_ok")||"0",10)||0, bf=JSON.parse(localStorage.getItem("sd_boot")||"null");
       SAFE=okL; if(isIOS && bf) SAFE=Math.min(3,Math.max(okL,(bf.s||0)+1));
-      var fm=/[?&]safe=([0123])/.exec(location.search); if(fm) SAFE=+fm[1];
+      if(isIOS && bf) SAFE_SRC="crash guard (boot at level "+(bf.s||0)+" never started)";
+      var fm=/[?&]safe=([0123])/.exec(location.search); if(fm){ SAFE=+fm[1]; SAFE_SRC="?safe="; }
       if(isIOS && (SAFE>0 || !localStorage.getItem("sd_uc_drop2"))){ indexedDB.deleteDatabase("UnityCache"); localStorage.setItem("sd_uc_drop2","1"); console.log("[safe] UnityCache dropped"); }
     }catch(e){}
     // level 3 (3 dead boots in a row even at 1x): a saved setting may be what kills it → local saves reset once (/idbfs)
     try{ if(isIOS && SAFE===3 && !localStorage.getItem("sd_idb_reset1")){ indexedDB.deleteDatabase("/idbfs"); localStorage.setItem("sd_idb_reset1","1"); console.log("[safe] local saves reset"); } }catch(e){}
-    window.__sdSafe=SAFE; if(SAFE) console.log("[safe] level "+SAFE);
+    window.__sdSafe=SAFE; if(SAFE || DBG) console.log("[safe] level "+SAFE+" · "+SAFE_SRC+(OLDSAFE?" · old rules":""));
     var config={
       arguments:[],dataUrl:"Build/webgl.data?v="+H.data,frameworkUrl:"Build/webgl.framework.js?v="+H.fw,codeUrl:"Build/webgl.wasm?v="+H.wasm,
       streamingAssetsUrl:"StreamingAssets",companyName:"Karma",productName:"Sakura Dash",productVersion:H.data,   // OPT12: Unity's IndexedDB cache drops entries of other versions → keyed by the data hash, not the deploy
@@ -211,8 +216,11 @@
     })();
     // Sharper on high-DPI phones (1x/2x looked blurry on 3x iPhones); cap at 3x.
     if(isMobile) config.devicePixelRatio=Math.min(window.devicePixelRatio||1, 2.0);
-    if(isMobile && SAFE===1) config.devicePixelRatio=Math.min(config.devicePixelRatio||2,1.5);
-    if(isMobile && SAFE>=2) config.devicePixelRatio=1;
+    if(OLDSAFE){
+      if(isMobile && SAFE===1) config.devicePixelRatio=Math.min(config.devicePixelRatio||2,1.5);
+      if(isMobile && SAFE>=2) config.devicePixelRatio=1;
+    } else if(isMobile && SAFE>=3) config.devicePixelRatio=Math.min(config.devicePixelRatio||2,1.75);   // rv_safedpr: 1x on a 3x iPhone = the «blocky» picture
+    if(isMobile && (SAFE || DBG)) console.log("[safe] devicePixelRatio "+config.devicePixelRatio+" (screen "+(window.devicePixelRatio||1)+")");
     (function(){ var m=/[?&]dpr=([0-9.]+)/.exec(location.search); if(m) config.devicePixelRatio=Math.max(0.5,Math.min(3,parseFloat(m[1]))); })();   // iOS crash bisect: ?dpr=1   // Q1 24.12: Android 1.75 -> 2.0 (same sharpness on every phone)   // iOS 2.5 -> 2.0 (2026-12-21): ~36% fewer pixels, iPhone lag   // Android GPUs choke on 3x fill-rate with the big hand-made maps
 
     // 2026-12-22 Kris: "lags while running on iPhone". Adaptive resolution: watch real fps; when it sags, render fewer
@@ -251,13 +259,24 @@
     function startTips(){ var hint0=hint.textContent; if(!hint0) hint.textContent=TIPS[tipI]; tipTimer=setInterval(function(){tipI=(tipI+1)%TIPS.length;hint.textContent=TIPS[tipI];},3200); }
     function boot(){
       try{ localStorage.setItem("sd_boot",JSON.stringify({s:SAFE,t:Date.now()})); }catch(e){}
+      // rv_safedpr: leaving the page (tab closed / app switched / screen locked) during the boot is not a crash →
+      // clear the marker while hidden, set it again if the page comes back before the boot is confirmed
+      if(!OLDSAFE && !window.__sdBootWatch){ window.__sdBootWatch=1;
+        var bootOff=function(){ if(window.__sdBootOk) return; try{ localStorage.removeItem("sd_boot"); }catch(e){} };
+        window.addEventListener("pagehide",bootOff);
+        document.addEventListener("visibilitychange",function(){
+          if(window.__sdBootOk) return;
+          if(document.visibilityState==="hidden") bootOff();
+          else try{ localStorage.setItem("sd_boot",JSON.stringify({s:SAFE,t:Date.now()})); }catch(e){}
+        });
+      }
       if(!tipTimer) startTips();
       tryLockLandscape();
       startbtn.style.display="none"; pct.textContent=(RU?"Загрузка… ":"Loading… ")+"0%"; document.getElementById("bar").style.display="";
       var s=document.createElement("script"); s.src="Build/webgl.loader.js?v="+H.loader;
       s.onload=function(){
         createUnityInstance(canvas,config,function(p){var v=Math.round(p*100);barfull.style.width=v+"%";pct.textContent=(RU?"Загрузка… ":"Loading… ")+v+"%";})
-          .then(function(inst){window.__unity=inst;setTimeout(function(){try{localStorage.removeItem("sd_boot");localStorage.setItem("sd_safe_ok",String(SAFE));}catch(e){}},12000);if(tipTimer)clearInterval(tipTimer);adaptDpr(inst);overlay.classList.add("hidden");setTimeout(function(){overlay.style.display="none";},500);console.log("Unity instance started OK");})
+          .then(function(inst){window.__unity=inst;setTimeout(function(){window.__sdBootOk=1;try{localStorage.removeItem("sd_boot");var keep=OLDSAFE?SAFE:Math.max(0,SAFE-1);localStorage.setItem("sd_safe_ok",String(keep));if(SAFE||DBG)console.log("[safe] boot ok at level "+SAFE+" -> next "+keep);}catch(e){}},12000);if(tipTimer)clearInterval(tipTimer);adaptDpr(inst);overlay.classList.add("hidden");setTimeout(function(){overlay.style.display="none";},500);console.log("Unity instance started OK");})
           .catch(function(m){console.error("createUnityInstance failed: "+m);
             if(window.__tex==="astc"&&!window.__texRetry){window.__texRetry=1;window.__tex="dxt";config.dataUrl="Build/webgl.data?v="+H.data;config.codeUrl="Build/webgl.wasm?v="+H.wasm;config.frameworkUrl="Build/webgl.framework.js?v="+H.fw;config.productVersion=H.data;s.onload();}});
       };
